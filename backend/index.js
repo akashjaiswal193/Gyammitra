@@ -1,0 +1,32 @@
+import express from "express";
+import dotenv from "dotenv";
+import mongoose from "mongoose";
+import authRoutes from "./routes/authRoutes.js";
+import cookieParser from "cookie-parser";
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT;
+
+//middleware
+app.use(express.json());
+app.use("/api/auth", authRoutes);
+app.use(cookieParser());
+
+//test API
+app.get("/", (req, res) => {
+    res.send("Welcome to GyanMitra API!");
+});
+
+//connect mongodb
+
+mongoose.connect(process.env.MONGO_URI).then(()=>{
+    console.log("MongoDB Connected Sucessfully");
+
+    app.listen(PORT, () => {
+        console.log(`GyanMitra server running on port ${PORT}`);
+    });
+}).catch((error)=>{
+    console.error("MongoDB connection failed:",error.message);
+});
