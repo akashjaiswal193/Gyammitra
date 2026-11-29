@@ -11,8 +11,8 @@ const PORT = process.env.PORT;
 
 //middleware
 app.use(express.json());
-app.use("/api/auth", authRoutes);
 app.use(cookieParser());
+app.use("/api/auth", authRoutes);
 
 //test API
 app.get("/", (req, res) => {

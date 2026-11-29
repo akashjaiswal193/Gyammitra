@@ -3,6 +3,7 @@ import {
   registerUser,
   loginUser,
   getCurrentUser,
+  logoutUser,
 } from "../controllers/authController.js";
 import { 
     protectRoute 
@@ -14,5 +15,6 @@ const router = express.Router();
 router.post("/register", registerUser);
 router.post("/login", loginUser);
 router.get("/me", protectRoute, getCurrentUser);
+router.post("/logout", logoutUser);
 
 export default router;
