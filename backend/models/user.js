@@ -32,6 +32,12 @@ const userSchema = new mongoose.Schema(
             required: true,
         },
 
+        collegeId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "College",
+            default: null,
+        },
+
         branch: {
             type: String,
             required: true,
