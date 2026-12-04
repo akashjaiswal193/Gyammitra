@@ -475,3 +475,105 @@ export const deleteResource = async (req, res) => {
     });
   }
 };
+
+export const approveResource = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only admins can approve resources",
+      });
+    }
+
+    const resource = await Resource.findById(id);
+
+    if (!resource || !resource.isActive) {
+      return res.status(404).json({
+        success: false,
+        message: "Resource not found",
+      });
+    }
+
+    if (resource.isApproved) {
+      return res.status(400).json({
+        success: false,
+        message: "Resource is already approved",
+      });
+    }
+
+    resource.isApproved = true;
+
+    await resource.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Resource approved successfully",
+      resource,
+    });
+
+  } catch (error) {
+    console.error("Approve Resource Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to approve resource",
+    });
+  }
+};
+
+export const rejectResource = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { rejectionReason } = req.body || {};
+
+    if (req.user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only admins can reject resources",
+      });
+    }
+
+    if (!rejectionReason || !rejectionReason.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Rejection reason is required",
+      });
+    }
+
+    const resource = await Resource.findById(id);
+
+    if (!resource || !resource.isActive) {
+      return res.status(404).json({
+        success: false,
+        message: "Resource not found",
+      });
+    }
+
+    if (resource.isApproved) {
+      return res.status(400).json({
+        success: false,
+        message: "Approved resources cannot be rejected",
+      });
+    }
+
+    resource.isApproved = false;
+    resource.rejectionReason = rejectionReason.trim();
+
+    await resource.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Resource rejected successfully",
+      resource,
+    });
+  } catch (error) {
+    console.error("Reject Resource Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reject resource",
+    });
+  }
+};

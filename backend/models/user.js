@@ -27,6 +27,11 @@ const userSchema = new mongoose.Schema(
             default: "student",
         },
 
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
+
         college: {
             type: String,
             required: true,

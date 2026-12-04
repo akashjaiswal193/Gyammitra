@@ -72,10 +72,16 @@ const resourceSchema = new mongoose.Schema(
       default: false,
     },
 
+    rejectionReason: {
+      type: String,
+      default: "",
+    },
+
     isActive: {
       type: Boolean,
       default: true,
     },
+
   },
   {
     timestamps: true,

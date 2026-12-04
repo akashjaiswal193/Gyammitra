@@ -23,6 +23,14 @@ export const protectRoute = async (req, res, next) => {
       });
     }
 
+    // Check whether the account is active
+    if (!user.isActive) {
+        return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated. Please contact the administrator.",
+      });
+    }
+
     req.user = user;
 
     next();

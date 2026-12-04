@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import collegeRoutes from "./routes/collegeRoutes.js";
 import cloudinaryRoutes from "./routes/cloudinaryRoutes.js";
 import resourceRoutes from "./routes/resourceRoutes.js";
+import adminRoutes from "./routes/adminRoutes.js";
 
 dotenv.config();
 
@@ -15,10 +16,12 @@ const PORT = process.env.PORT;
 //middleware
 app.use(express.json());
 app.use(cookieParser());
+
 app.use("/api/auth", authRoutes);
 app.use("/api/colleges", collegeRoutes);
 app.use("/api/cloudinary", cloudinaryRoutes);
 app.use("/api/resources", resourceRoutes);
+app.use("/api/admin", adminRoutes);
 
 //test API
 app.get("/", (req, res) => {

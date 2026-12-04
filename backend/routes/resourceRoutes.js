@@ -7,6 +7,8 @@ import {
   getResourceById,
   updateResource,
   deleteResource,
+  approveResource,
+  rejectResource,
 } from "../controllers/resourceController.js";
 
 import { protectRoute } from "../middleware/authMiddleware.js";
@@ -22,6 +24,10 @@ router.get("/:id", protectRoute, getResourceById);
 router.patch("/:id", protectRoute, updateResource);
 
 router.delete("/:id", protectRoute, deleteResource);
+
+router.patch("/:id/approve", protectRoute, approveResource);
+
+router.patch("/:id/reject", protectRoute, rejectResource);
 
 // Video upload
 router.post(
