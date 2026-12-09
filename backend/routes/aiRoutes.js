@@ -13,6 +13,11 @@ import {
     deleteConversation,
 } from "../controllers/aiController.js";
 
+
+import {
+    findMentorMatches,
+} from "../controllers/mentorMatchingController.js";
+
 const router = express.Router();
 
 // All AI routes require authentication
@@ -40,6 +45,12 @@ router.get(
 router.delete(
     "/conversations/:conversationId",
     deleteConversation
+);
+
+// Phase 11: AI-Based Mentor Matching
+router.post(
+    "/mentor-match",
+    findMentorMatches
 );
 
 export default router;
