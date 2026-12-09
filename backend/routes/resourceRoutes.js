@@ -9,6 +9,9 @@ import {
   deleteResource,
   approveResource,
   rejectResource,
+  toggleResourceBookmark,
+  getMyBookmarkedResources,
+  rateResource,
 } from "../controllers/resourceController.js";
 
 import { protectRoute } from "../middleware/authMiddleware.js";
@@ -43,6 +46,27 @@ router.post(
   protectRoute,
   uploadPdf.single("pdf"),
   uploadPDF
+);
+
+
+// Phase 9: Bookmarks
+router.get(
+    "/bookmarks/me",
+    protectRoute,
+    getMyBookmarkedResources
+);
+
+router.post(
+    "/:id/bookmark",
+    protectRoute,
+    toggleResourceBookmark
+);
+
+// Phase 9: Ratings and feedback
+router.post(
+    "/:id/ratings",
+    protectRoute,
+    rateResource
 );
 
 export default router;

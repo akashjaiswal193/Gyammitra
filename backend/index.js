@@ -9,6 +9,7 @@ import resourceRoutes from "./routes/resourceRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import mentorRoutes from "./routes/mentorRoutes.js";
+import communityRoutes from "./routes/communityRoutes.js";
 
 dotenv.config();
 
@@ -26,6 +27,7 @@ app.use("/api/resources", resourceRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/mentors", mentorRoutes);
+app.use("/api/community", communityRoutes);
 
 //test API
 app.get("/", (req, res) => {

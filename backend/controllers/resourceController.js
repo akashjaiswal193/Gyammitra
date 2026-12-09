@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Resource from "../models/Resource.js";
 import College from "../models/College.js";
 import cloudinary from "../config/cloudinary.js";
@@ -202,134 +203,228 @@ export const uploadPDF = async (req, res) => {
 };
 
 
+
 export const getResourceById = async (req, res) => {
-  try {
-    const { id } = req.params;
+    try {
+        const { id } = req.params;
 
-    // Check college membership
-    if (!req.user.collegeId) {
-      return res.status(400).json({
-        success: false,
-        message: "Please join a college first",
-      });
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid resource ID",
+            });
+        }
+
+        if (!req.user.collegeId) {
+            return res.status(400).json({
+                success: false,
+                message: "Please join a college first",
+            });
+        }
+
+        const college = await College.findOne({
+            _id: req.user.collegeId,
+            isActive: true,
+        });
+
+        if (!college) {
+            return res.status(404).json({
+                success: false,
+                message: "College not found or inactive",
+            });
+        }
+
+        const resource = await Resource.findOneAndUpdate(
+            {
+                _id: id,
+                collegeId: college._id,
+                isActive: true,
+                isApproved: true,
+            },
+            {
+                $inc: { viewCount: 1 },
+            },
+            {
+                new: true,
+            }
+        )
+        .populate("uploadedBy", "name profilePicture.url")
+        .populate("ratings.user", "name");
+
+        if (!resource) {
+            return res.status(404).json({
+                success: false,
+                message: "Resource not found",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            resource,
+        });
+
+    } catch (error) {
+        console.error("Get Resource Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch resource",
+        });
     }
-
-    // Verify college
-    const college = await College.findOne({
-      _id: req.user.collegeId,
-      isActive: true,
-    });
-
-    if (!college) {
-      return res.status(404).json({
-        success: false,
-        message: "College not found or inactive",
-      });
-    }
-
-    // Find resource
-    const resource = await Resource.findOne({
-      _id: id,
-      collegeId: college._id,
-      isActive: true,
-      isApproved: true,
-    }).populate("uploadedBy", "name");
-
-    if (!resource) {
-      return res.status(404).json({
-        success: false,
-        message: "Resource not found",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      resource,
-    });
-
-  } catch (error) {
-    console.error("Get Resource Error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch resource",
-    });
-  }
 };
 
 
+
 export const getCollegeResources = async (req, res) => {
-  try {
-    const {
-      resourceType,
-      subject,
-      branch,
-      year,
-      page = 1,
-      limit = 10,
-    } = req.query;
+    try {
+        const {
+            resourceType,
+            subject,
+            branch,
+            year,
+            tag,
+            q,
+            sortBy = "newest",
+            page = 1,
+            limit = 10,
+        } = req.query;
 
-    if (!req.user.collegeId) {
-      return res.status(400).json({
-        success: false,
-        message: "Please join a college first",
-      });
+        if (!req.user.collegeId) {
+            return res.status(400).json({
+                success: false,
+                message: "Please join a college first",
+            });
+        }
+
+        const college = await College.findOne({
+            _id: req.user.collegeId,
+            isActive: true,
+        });
+
+        if (!college) {
+            return res.status(404).json({
+                success: false,
+                message: "College not found or inactive",
+            });
+        }
+
+        const filters = {
+            collegeId: college._id,
+            isActive: true,
+            isApproved: true,
+        };
+
+        const allowedTypes = ["video", "pdf", "notes", "document"];
+
+        if (resourceType) {
+            if (!allowedTypes.includes(resourceType)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid resource type",
+                });
+            }
+
+            filters.resourceType = resourceType;
+        }
+
+        if (subject) filters.subject = subject.trim();
+        if (branch) filters.branch = branch.trim();
+
+        if (year !== undefined) {
+            const parsedYear = Number(year);
+
+            if (!Number.isInteger(parsedYear) || parsedYear < 1 || parsedYear > 6) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Year must be between 1 and 6",
+                });
+            }
+
+            filters.year = parsedYear;
+        }
+
+        if (tag) {
+            filters.tags = tag.trim();
+        }
+
+        // Safe text search
+        if (q && q.trim()) {
+            const escapedQuery = q.trim().replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+            const searchRegex = new RegExp(escapedQuery, "i");
+
+            filters.$or = [
+                { title: searchRegex },
+                { description: searchRegex },
+                { subject: searchRegex },
+                { tags: searchRegex },
+            ];
+        }
+
+        // Allowed sorting options
+        const sortingOptions = {
+            newest: { createdAt: -1 },
+            oldest: { createdAt: 1 },
+            mostViewed: { viewCount: -1, createdAt: -1 },
+            highestRated: { averageRating: -1, ratingCount: -1 },
+            title: { title: 1 },
+        };
+
+        if (!sortingOptions[sortBy]) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid sort option",
+                allowedSortOptions: Object.keys(sortingOptions),
+            });
+        }
+
+        const currentPage = Math.max(1, parseInt(page, 10) || 1);
+        const perPage = Math.min(
+            50,
+            Math.max(1, parseInt(limit, 10) || 10)
+        );
+
+        const skip = (currentPage - 1) * perPage;
+
+        const [resources, totalResources] = await Promise.all([
+            Resource.find(filters)
+                .populate("uploadedBy", "name profilePicture.url")
+                .populate("ratings.user", "name")
+                .sort(sortingOptions[sortBy])
+                .skip(skip)
+                .limit(perPage),
+
+            Resource.countDocuments(filters),
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            totalResources,
+            currentPage,
+            totalPages: Math.ceil(totalResources / perPage),
+            filters: {
+                resourceType: resourceType || null,
+                subject: subject || null,
+                branch: branch || null,
+                year: year || null,
+                tag: tag || null,
+                search: q || null,
+                sortBy,
+            },
+            resources,
+        });
+
+    } catch (error) {
+        console.error("Get College Resources Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch college resources",
+        });
     }
-
-    const college = await College.findOne({
-      _id: req.user.collegeId,
-      isActive: true,
-    });
-
-    if (!college) {
-      return res.status(404).json({
-        success: false,
-        message: "College not found or inactive",
-      });
-    }
-
-    // Build resource filters
-    const filters = {
-      collegeId: college._id,
-      isActive: true,
-      isApproved: true,
-    };
-
-    if (resourceType) filters.resourceType = resourceType;
-    if (subject) filters.subject = subject;
-    if (branch) filters.branch = branch;
-    if (year) filters.year = Number(year);
-
-    // Pagination
-    const currentPage = Math.max(1, Number(page) || 1);
-    const perPage = Math.min(50, Math.max(1, Number(limit) || 10));
-    const skip = (currentPage - 1) * perPage;
-
-    // Fetch resources
-    const resources = await Resource.find(filters)
-      .populate("uploadedBy", "name")
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(perPage);
-
-    const totalResources = await Resource.countDocuments(filters);
-
-    return res.status(200).json({
-      success: true,
-      totalResources,
-      currentPage,
-      totalPages: Math.ceil(totalResources / perPage),
-      resources,
-    });
-
-  } catch (error) {
-    console.error("Get College Resources Error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch college resources",
-    });
-  }
 };
 
 
@@ -576,4 +671,267 @@ export const rejectResource = async (req, res) => {
       message: "Failed to reject resource",
     });
   }
+};
+
+
+const findAccessibleResource = async (req, resourceId) => {
+    if (!mongoose.isValidObjectId(resourceId)) {
+        return {
+            status: 400,
+            message: "Invalid resource ID",
+        };
+    }
+
+    if (!req.user.collegeId) {
+        return {
+            status: 400,
+            message: "Please join a college first",
+        };
+    }
+
+    const college = await College.findOne({
+        _id: req.user.collegeId,
+        isActive: true,
+    }).select("_id");
+
+    if (!college) {
+        return {
+            status: 404,
+            message: "College not found or inactive",
+        };
+    }
+
+    const resource = await Resource.findOne({
+        _id: resourceId,
+        collegeId: college._id,
+        isActive: true,
+        isApproved: true,
+    });
+
+    if (!resource) {
+        return {
+            status: 404,
+            message: "Resource not found",
+        };
+    }
+
+    return { resource };
+};
+
+// SAVE OR REMOVE A BOOKMARK
+export const toggleResourceBookmark = async (req, res) => {
+    try {
+        const result = await findAccessibleResource(
+            req,
+            req.params.id
+        );
+
+        if (result.status) {
+            return res.status(result.status).json({
+                success: false,
+                message: result.message,
+            });
+        }
+
+        const { resource } = result;
+        const userId = req.user._id.toString();
+
+        const alreadyBookmarked = resource.bookmarkedBy.some(
+            (id) => id.toString() === userId
+        );
+
+        if (alreadyBookmarked) {
+            resource.bookmarkedBy.pull(req.user._id);
+        } else {
+            resource.bookmarkedBy.addToSet(req.user._id);
+        }
+
+        await resource.save();
+
+        return res.status(200).json({
+            success: true,
+            isBookmarked: !alreadyBookmarked,
+            bookmarksCount: resource.bookmarkedBy.length,
+            message: alreadyBookmarked
+                ? "Resource removed from bookmarks"
+                : "Resource bookmarked successfully",
+        });
+
+    } catch (error) {
+        console.error("Resource Bookmark Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update bookmark",
+        });
+    }
+};
+
+// VIEW MY BOOKMARKED RESOURCES
+export const getMyBookmarkedResources = async (req, res) => {
+    try {
+        if (!req.user.collegeId) {
+            return res.status(400).json({
+                success: false,
+                message: "Please join a college first",
+            });
+        }
+
+        const college = await College.findOne({
+            _id: req.user.collegeId,
+            isActive: true,
+        }).select("_id");
+
+        if (!college) {
+            return res.status(404).json({
+                success: false,
+                message: "College not found or inactive",
+            });
+        }
+
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
+        const limit = Math.min(
+            50,
+            Math.max(1, parseInt(req.query.limit, 10) || 10)
+        );
+
+        const filter = {
+            collegeId: college._id,
+            isActive: true,
+            isApproved: true,
+            bookmarkedBy: req.user._id,
+        };
+
+        const [resources, totalResources] = await Promise.all([
+            Resource.find(filter)
+                .populate("uploadedBy", "name")
+                .sort({ createdAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit),
+
+            Resource.countDocuments(filter),
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            totalResources,
+            currentPage: page,
+            totalPages: Math.ceil(totalResources / limit),
+            resources,
+        });
+
+    } catch (error) {
+        console.error("Get Bookmarked Resources Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch bookmarked resources",
+        });
+    }
+};
+
+// RATE A RESOURCE AND PROVIDE FEEDBACK
+export const rateResource = async (req, res) => {
+    try {
+        const result = await findAccessibleResource(
+            req,
+            req.params.id
+        );
+
+        if (result.status) {
+            return res.status(result.status).json({
+                success: false,
+                message: result.message,
+            });
+        }
+
+        const { rating, feedback = "" } = req.body || {};
+
+        const allowedFields = ["rating", "feedback"];
+        const invalidFields = Object.keys(req.body || {}).filter(
+            (field) => !allowedFields.includes(field)
+        );
+
+        if (invalidFields.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid rating fields",
+            });
+        }
+
+        const parsedRating = Number(rating);
+
+        if (
+            !Number.isInteger(parsedRating) ||
+            parsedRating < 1 ||
+            parsedRating > 5
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Rating must be a whole number between 1 and 5",
+            });
+        }
+
+        if (
+            typeof feedback !== "string" ||
+            feedback.trim().length > 1000
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Feedback must be a string of maximum 1000 characters",
+            });
+        }
+
+        const resource = result.resource;
+
+        // One rating per user. A repeat request updates the old rating.
+        const existingRating = resource.ratings.find(
+            (item) =>
+                item.user.toString() === req.user._id.toString()
+        );
+
+        if (existingRating) {
+            existingRating.rating = parsedRating;
+            existingRating.feedback = feedback.trim();
+            existingRating.createdAt = new Date();
+        } else {
+            resource.ratings.push({
+                user: req.user._id,
+                rating: parsedRating,
+                feedback: feedback.trim(),
+            });
+        }
+
+        const totalRating = resource.ratings.reduce(
+            (sum, item) => sum + item.rating,
+            0
+        );
+
+        resource.ratingCount = resource.ratings.length;
+
+        resource.averageRating = Number(
+            (totalRating / resource.ratingCount).toFixed(1)
+        );
+
+        await resource.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Resource rating submitted successfully",
+            averageRating: resource.averageRating,
+            ratingCount: resource.ratingCount,
+        });
+
+    } catch (error) {
+        console.error("Rate Resource Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to submit resource rating",
+        });
+    }
 };
