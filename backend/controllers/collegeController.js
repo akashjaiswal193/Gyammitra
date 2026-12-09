@@ -1,5 +1,5 @@
 import College from "../models/College.js";
-import User from "../models/user.js";
+import User from "../models/User.js";
 import mongoose from "mongoose";
 
 export const createCollege = async (req, res) => {

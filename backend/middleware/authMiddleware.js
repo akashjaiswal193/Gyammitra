@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import User from "../models/user.js";
+import User from "../models/User.js";
 
 export const protectRoute = async (req, res, next) => {
   try {
@@ -43,4 +43,16 @@ export const protectRoute = async (req, res, next) => {
       message: "Invalid or expired token",
     });
   }
+};
+
+
+export const adminOnly = (req, res, next) => {
+    if (!req.user || req.user.role !== "admin") {
+        return res.status(403).json({
+            success: false,
+            message: "Access denied. Admin privileges required.",
+        });
+    }
+
+    next();
 };

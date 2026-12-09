@@ -7,6 +7,8 @@ import collegeRoutes from "./routes/collegeRoutes.js";
 import cloudinaryRoutes from "./routes/cloudinaryRoutes.js";
 import resourceRoutes from "./routes/resourceRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import mentorRoutes from "./routes/mentorRoutes.js";
 
 dotenv.config();
 
@@ -22,6 +24,8 @@ app.use("/api/colleges", collegeRoutes);
 app.use("/api/cloudinary", cloudinaryRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/mentors", mentorRoutes);
 
 //test API
 app.get("/", (req, res) => {

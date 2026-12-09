@@ -1,4 +1,4 @@
-import User from "../models/user.js";
+import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import generateToken from "../utils/generateToken.js";
 
@@ -183,4 +183,191 @@ export const logoutUser = async (req, res) => {
       message: "Internal server error",
     });
   }
+};
+
+
+export const updateCurrentUser = async (req, res) => {
+    try {
+        const allowedFields = [
+            "name",
+            "bio",
+            "branch",
+            "year",
+            "skills",
+            "interests",
+            "socialLinks",
+        ];
+
+        if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid request body",
+            });
+        }
+
+        // Reject fields that ordinary users cannot change
+        const invalidFields = Object.keys(req.body).filter(
+            (field) => !allowedFields.includes(field)
+        );
+
+        if (invalidFields.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Some fields cannot be updated",
+                fields: invalidFields,
+            });
+        }
+
+        const updates = {};
+
+        // Name
+        if (req.body.name !== undefined) {
+            if (typeof req.body.name !== "string" || !req.body.name.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid name is required",
+                });
+            }
+            updates.name = req.body.name.trim();
+        }
+
+        // Bio
+        if (req.body.bio !== undefined) {
+            if (typeof req.body.bio !== "string" || req.body.bio.length > 500) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Bio must be a string with maximum 500 characters",
+                });
+            }
+            updates.bio = req.body.bio.trim();
+        }
+
+        // Branch
+        if (req.body.branch !== undefined) {
+            if (typeof req.body.branch !== "string" || !req.body.branch.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Valid branch is required",
+                });
+            }
+            updates.branch = req.body.branch.trim();
+        }
+
+        // Academic year
+        if (req.body.year !== undefined) {
+            const year = Number(req.body.year);
+
+            if (!Number.isInteger(year) || year < 1 || year > 6) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Year must be between 1 and 6",
+                });
+            }
+            updates.year = year;
+        }
+
+        // Skills and interests
+        for (const field of ["skills", "interests"]) {
+            if (req.body[field] !== undefined) {
+                if (
+                    !Array.isArray(req.body[field]) ||
+                    !req.body[field].every((item) => typeof item === "string")
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: `${field} must be an array of strings`,
+                    });
+                }
+
+                updates[field] = req.body[field]
+                    .map((item) => item.trim())
+                    .filter(Boolean);
+            }
+        }
+
+        // Social links
+        if (req.body.socialLinks !== undefined) {
+            const links = req.body.socialLinks;
+            const allowedLinks = ["linkedin", "github", "portfolio"];
+
+            if (!links || typeof links !== "object" || Array.isArray(links)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Social links must be an object",
+                });
+            }
+
+            const invalidLinks = Object.keys(links).filter(
+                (key) => !allowedLinks.includes(key)
+            );
+
+            if (invalidLinks.length > 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid social link fields",
+                });
+            }
+
+            updates.socialLinks = {
+                linkedin: req.user.socialLinks?.linkedin || "",
+                github: req.user.socialLinks?.github || "",
+                portfolio: req.user.socialLinks?.portfolio || "",
+            };
+
+            for (const key of Object.keys(links)) {
+                if (typeof links[key] !== "string") {
+                    return res.status(400).json({
+                        success: false,
+                        message: `Invalid ${key} link`,
+                    });
+                }
+
+                updates.socialLinks[key] = links[key].trim();
+            }
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No profile fields provided for update",
+            });
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(
+            req.user._id,
+            { $set: updates },
+            {
+                new: true,
+                runValidators: true,
+            }
+        ).select("-password");
+
+        if (!updatedUser) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found",
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile updated successfully",
+            user: updatedUser,
+        });
+
+    } catch (error) {
+        console.error("Profile Update Error:", error);
+
+        if (error.name === "ValidationError") {
+            return res.status(400).json({
+                success: false,
+                message: error.message,
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error",
+        });
+    }
 };

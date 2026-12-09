@@ -1,16 +1,18 @@
+
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
     {
-        name:{
+        // Basic user information
+        name: {
             type: String,
-            require: true,
+            required: true,
             trim: true,
         },
 
         email: {
             type: String,
-            require: true,
+            required: true,
             unique: true,
             lowercase: true,
             trim: true,
@@ -21,6 +23,7 @@ const userSchema = new mongoose.Schema(
             required: true,
         },
 
+        // User role and account status
         role: {
             type: String,
             enum: ["student", "mentor", "admin"],
@@ -32,6 +35,7 @@ const userSchema = new mongoose.Schema(
             default: true,
         },
 
+        // College information
         college: {
             type: String,
             required: true,
@@ -54,11 +58,54 @@ const userSchema = new mongoose.Schema(
             min: 1,
             max: 6,
         },
+
+        // User profile information
+        bio: {
+            type: String,
+            default: "",
+            maxlength: 500,
+        },
+
+        profilePicture: {
+            url: {
+                type: String,
+                default: "",
+            },
+            publicId: {
+                type: String,
+                default: "",
+            },
+        },
+
+        skills: {
+            type: [String],
+            default: [],
+        },
+
+        interests: {
+            type: [String],
+            default: [],
+        },
+
+        socialLinks: {
+            linkedin: {
+                type: String,
+                default: "",
+            },
+            github: {
+                type: String,
+                default: "",
+            },
+            portfolio: {
+                type: String,
+                default: "",
+            },
+        },
     },
     {
         timestamps: true,
     }
-)
+);
 
 const User = mongoose.model("User", userSchema);
 

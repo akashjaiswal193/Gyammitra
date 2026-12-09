@@ -1,6 +1,7 @@
-import User from "../models/user.js";
+import User from "../models/User.js";
 import College from "../models/College.js";
 import Resource from "../models/Resource.js";
+import MentorProfile from "../models/MentorProfile.js";
 
 export const getAllUsers = async (req, res) => {
   try {
@@ -415,4 +416,114 @@ export const getAdminDashboardStats = async (req, res) => {
       message: "Failed to fetch dashboard statistics",
     });
   }
+};
+
+
+export const getMentorProfilesForVerification = async (req, res) => {
+    try {
+        const { status = "pending" } = req.query;
+
+        const allowedStatuses = ["pending", "verified", "rejected", "all"];
+
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid verification status",
+            });
+        }
+
+        const filter = status === "all"
+            ? {}
+            : { verificationStatus: status };
+
+        const profiles = await MentorProfile.find(filter)
+            .populate("user", "name email role college branch year")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            count: profiles.length,
+            profiles,
+        });
+
+    } catch (error) {
+        console.error("Get Mentor Profiles Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to fetch mentor profiles",
+        });
+    }
+};
+
+
+export const updateMentorVerificationStatus = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { verificationStatus, rejectionReason } = req.body || {};
+
+        if (!["verified", "rejected", "pending"].includes(verificationStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be verified, rejected or pending",
+            });
+        }
+
+        if (verificationStatus === "rejected") {
+            if (
+                typeof rejectionReason !== "string" ||
+                !rejectionReason.trim() ||
+                rejectionReason.trim().length > 500
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "A rejection reason is required (maximum 500 characters)",
+                });
+            }
+        }
+
+        const profile = await MentorProfile.findById(id);
+
+        if (!profile) {
+            return res.status(404).json({
+                success: false,
+                message: "Mentor profile not found",
+            });
+        }
+
+        profile.verificationStatus = verificationStatus;
+
+        if (verificationStatus === "verified") {
+            profile.verifiedAt = new Date();
+            profile.verifiedBy = req.user._id;
+            profile.rejectionReason = "";
+        } else {
+            profile.verifiedAt = null;
+            profile.verifiedBy = null;
+
+            profile.rejectionReason =
+                verificationStatus === "rejected"
+                    ? rejectionReason.trim()
+                    : "";
+            
+            // A pending or rejected mentor cannot accept mentees
+            profile.isAcceptingMentees = false;
+        }
+
+        await profile.save();
+
+        return res.status(200).json({
+            success: true,
+            message: `Mentor profile ${verificationStatus} successfully`,
+            profile,
+        });
+
+    } catch (error) {
+        console.error("Mentor Verification Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update mentor verification",
+        });
+    }
 };
