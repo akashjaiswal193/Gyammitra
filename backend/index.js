@@ -11,6 +11,7 @@ import userRoutes from "./routes/userRoutes.js";
 import mentorRoutes from "./routes/mentorRoutes.js";
 import communityRoutes from "./routes/communityRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
+import bookingRoutes from "./routes/bookingRoutes.js";
 
 dotenv.config();
 
@@ -30,6 +31,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/mentors", mentorRoutes);
 app.use("/api/community", communityRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/mentorship", bookingRoutes);
 
 //test API
 app.get("/", (req, res) => {

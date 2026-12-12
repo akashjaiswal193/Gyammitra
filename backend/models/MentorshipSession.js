@@ -81,6 +81,13 @@ const mentorshipSessionSchema = new mongoose.Schema(
             max: 240,
         },
 
+        maxParticipants: {
+            type: Number,
+            default: 10,
+            min: 2,
+            max: 100,
+        },
+
         mode: {
             type: String,
             enum: ["online", "offline"],

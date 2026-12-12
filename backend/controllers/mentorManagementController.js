@@ -14,6 +14,7 @@ const allowedSessionFields = [
     "mode",
     "meetingLink",
     "location",
+    "maxParticipants",
 ];
 
 const findOwnedSession = async (sessionId, mentorId) => {
@@ -153,6 +154,22 @@ const validateSessionData = (body, isCreate = false) => {
         }
 
         updates.location = body.location.trim();
+    }
+
+    if (body.maxParticipants !== undefined) {
+    const capacity = Number(body.maxParticipants);
+
+    if (
+            !Number.isInteger(capacity) ||
+            capacity < 2 ||
+            capacity > 100
+        ) {
+            return {
+                error: "Maximum participants must be between 2 and 100",
+            };
+        }
+
+        updates.maxParticipants = capacity;
     }
 
     return { updates };
